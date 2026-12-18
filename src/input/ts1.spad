@@ -1,0 +1,63 @@
+)abbrev package CTESTS1 CompilerTests1
+++ Long products of overloaded operations (issue #169).
+CompilerTests1(C): Exports == Implementation where
+  C: Ring
+  Exports ==> with
+    baseRing: () -> Ring
+    f1 : NonNegativeInteger -> List Integer
+    g1 : NonNegativeInteger -> List Integer
+    f2 : Integer -> Integer
+    f3 : Integer -> Integer
+    if C has Field then
+        kleinJBounds: (C, C, Boolean) -> List C
+  Implementation ==> add
+
+    baseRing() == C
+
+    f1(max) == [n for n in 1..max while n < 10]
+    g1(min) ==
+        res : List Integer := []
+        for n in min..min + 2 repeat res := cons(n, res)
+        reverse!(res)
+
+    app(g : Integer -> Integer, x : Integer) : Integer == g(x)
+    f2(n) ==
+        sign : Integer -> Integer
+        sign := x +-> x + 1
+        if sign(n)$Integer > 0 then
+            sign := x +-> x + 100
+        app(sign, n)
+
+    f3(i : Integer) : Integer ==
+      D : Vector Integer := vector [10,20]
+      D.(i)
+
+    if C has Field then
+        kleinJBounds(ql: C, qh: C, pos?: Boolean): List C ==
+            tt2l := ql; tt2h := qh
+            tt3l := ql; tt3h := qh
+            ss2l := ql; ss2h := qh
+            ssl  := ql; ssh  := qh
+            uul := 56*tt2l*tt3l*(ql^2*tt2l^2+tt3l^2) + ss2l
+            uuh := 56*tt2h*tt3h*(qh^2*tt2h^2+tt3h^2) + ss2h
+            vvl := 2*(ql^4*tt2l^4 + tt3l^4) + 140*ql^2*tt2l^2*tt3l^2
+            vvh := 2*(qh^4*tt2h^4 + tt3h^4) + 140*qh^2*tt2h^2*tt3h^2
+            if pos? then
+                wl := 32*(ql*uul+vvl)^3 / qh*ss2h*ssh^8
+                wh := 32*(qh*uuh+vvh)^3 / ql*ss2l*ssl^8
+              else
+                wl := 32*(ql*uul-vvl)^3 / ql*ss2l*ssl^8
+                wh := 32*(qh*uuh-vvh)^3 / qh*ss2h*ssh^8
+            [wl, wh]
+
+)abbrev category CTESTSC CompilerTestsCategory
+++ Argument category for CompilerTestsDomain.
+CompilerTestsCategory() : Category == SetCategory
+
+)abbrev domain CTESTSD CompilerTestsDomain
+++ Domain with an argument from a category in the same library.
+CompilerTestsDomain(A : CompilerTestsCategory) : CompilerTestsCategory == A
+
+)abbrev domain CTESTSI CompilerTestsInteger
+++ Integers as a member of CompilerTestsCategory.
+CompilerTestsInteger() : CompilerTestsCategory == Integer
