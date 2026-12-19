@@ -4,6 +4,14 @@
 	in index.KAF and use it when loading
 	* src/input/ts1.spad, src/input/ts_spad.input: Add test
 
+2026-12-19  Bill Page  <bill.page@newsynthesis.org>
+
+	* src/interp/gdata.boot: Compile .ao files without .asy like
+	)compile in )library
+	* src/interp/daase.lisp: Remove ASHARP
+	* src/input/aldor8.input, src/input/aao.as,
+	src/input/Makefile.in: Add test
+
 2026-12-18  Bill Page  <bill.page@newsynthesis.org>
 
 	* src/interp/gdata.boot, src/interp/as.boot: Make loading of Aldor
