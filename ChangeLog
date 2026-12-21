@@ -11,10 +11,6 @@
 	constructors given to )library
 	* src/input/ts1.spad, src/input/ts_spad.input: Add test
 
-	* src/algebra/catdef.spad: Add defaults for squareFreePolynomial
-	and factorSquareFreePolynomial
-	* src/input/bugs2026.input: Add test
-
 2026-12-18  Bill Page  <bill.page@newsynthesis.org>
 
 	* src/aldor/aldor/axextend.as: Use FriCAS element access in
