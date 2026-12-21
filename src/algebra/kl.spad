@@ -283,7 +283,7 @@ Kernel(S : ComparableRepresentation) : Exports == Implementation where
     -- Positions are only meaningful in the cache which assigned them,
     -- so each kernel records the cache, by the tag of its Kernel domain:
     -- a new uninterned symbol for each instance, compared with EQ.
-    cache_tag : None := GENSYM()$Lisp
+    cache_tag : None := MAKE_-SYMBOL("kernel cache")$Lisp
 
     position(k : %) : N == SPAD_KERNEL_-POSIT(k)$Lisp
     setPosition(k, n) ==
