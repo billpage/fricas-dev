@@ -3,13 +3,22 @@
 -- A compiled user function called before and after )killcaches must
 -- use the new domains (fricas-devel oW3Wj4A7zyk).  )killcaches
 -- comes before the testsuite, since it also clears Unittest's state.
+-- An anonymous function keeps its compiled code and still uses the old
+-- domains; their kernels then carry the old cache.
 mat := matrix([[sqrt('x1)]])
 kers(m) == removeDuplicates(reduce(append, map(tower, listOfLists(m))))
 kers(mat)
 ex := sqrt('x1)
+mat2 := matrix([[sqrt('x2)]])
+af := (m : Matrix(Expression(Integer))) : List(Kernel(Expression(Integer))) +-> _
+          removeDuplicates(reduce(append, map(tower, listOfLists(m))))
+af(mat2)
+ex2 := sqrt('x2)
 )killcaches
 kers(mat)
 r := eval(tower(ex)(1) :: Expression(Integer), ['x1 = 4])
+af(mat2)
+r2 := eval(tower(ex2)(1) :: Expression(Integer), ['x2 = 4])
 
 )expose UnittestCount UnittestAux Unittest
 
@@ -18,5 +27,9 @@ testsuiteNoClear "killcaches"
 testcaseNoClear "compiled function after )killcaches"
 
 testEquals("r", "4")
+
+testcaseNoClear "anonymous function after )killcaches"
+
+testEquals("r2", "4")
 
 statistics()

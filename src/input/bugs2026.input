@@ -303,4 +303,16 @@ q5 : SUP(AN) := monomial(1, 2) - 2
 testTrue("(squareFreePolynomial(q5^2)$AN = squareFree(q5^2))@Boolean")
 testEquals("#factorList(factorSquareFreePolynomial(q5)$AN)", "1")
 
+testcase "kernels from two caches"
+
+-- sqrt goes through Expression Integer and its kernel cache, kernel
+-- through the cache of Kernel(AlgebraicNumber); one of the ten has the
+-- position of sqrt(2) in the other cache
+w := sqrt(2)$AN
+op := operator(first kernels(w))
+vs := [kernel(op, [n::AN, 2::AN])$AN for n in 3..12]
+testTrue("every?((x : AN) : Boolean +-> not((x = w)@Boolean), vs)")
+testEquals("[x^2 for x in vs]", "[n::AN for n in 3..12]")
+testTrue("every?((x : AN) : Boolean +-> not(zero?(x - w)), vs)")
+
 statistics()

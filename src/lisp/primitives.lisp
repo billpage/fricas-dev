@@ -572,9 +572,11 @@
                          :OP (SPAD_KERNEL-OP p)
                          :ARG (SPAD_KERNEL-ARG p)
                          :NEST (SPAD_KERNEL-NEST p))))))
-           OP ARG NEST (POSIT 0))
+           OP ARG NEST (POSIT 0) (CACHE NIL))
 
 (defmacro SET_SPAD_KERNEL_POSIT(s p) `(setf (SPAD_KERNEL-POSIT ,s) ,p))
+
+(defmacro SET_SPAD_KERNEL_CACHE(s c) `(setf (SPAD_KERNEL-CACHE ,s) ,c))
 
 (defun |makeSpadKernel|(o a n) (MAKE-SPAD_KERNEL :OP o :ARG a :NEST n))
 

@@ -280,9 +280,17 @@ Kernel(S : ComparableRepresentation) : Exports == Implementation where
     operator(k : %) : OP == SPAD_KERNEL_-OP(k)$Lisp
     argument(k : %) : List S == SPAD_KERNEL_-ARG(k)$Lisp
     height(k) == SPAD_KERNEL_-NEST(k)$Lisp
+    -- Positions are only meaningful in the cache which assigned them,
+    -- so each kernel records the cache, by the tag of its Kernel domain:
+    -- a new uninterned symbol for each instance, compared with EQ.
+    cache_tag : None := GENSYM()$Lisp
+
     position(k : %) : N == SPAD_KERNEL_-POSIT(k)$Lisp
-    setPosition(k, n) == SET_SPAD_KERNEL_POSIT(k, n)$Lisp
+    setPosition(k, n) ==
+        SET_SPAD_KERNEL_CACHE(k, cache_tag)$Lisp
+        SET_SPAD_KERNEL_POSIT(k, n)$Lisp
     mkKer(o : OP, a : List S, n : N) : % == makeSpadKernel(o, a, n)$Lisp
+    own?(k) ==> EQ(SPAD_KERNEL_-CACHE(k)$Lisp, cache_tag)$Lisp
 
     SYMBOL  := '%symbol
     PMPRED  := '%pmpredicate
@@ -334,21 +342,26 @@ Kernel(S : ComparableRepresentation) : Exports == Implementation where
                 return res
         enterInCache(k, triage)
 
+    -- position of k in this cache; a kernel from another cache
+    -- (another Kernel domain, or one cleared by )killcaches) is
+    -- not changed, an equal kernel of this cache is used instead
+    cachePosition(k : %) : N ==
+      p := position(k)
+      p ~= 0 and own?(k) => p
+      if p ~= 0 then k := mkKer(operator k, argument k, height k)
+      position(kernelEnterInCache(k))
+
     k1 = k2 ==
       p1 := position(k1)
       p2 := position(k2)
-      p1 ~= 0 and p2 ~= 0 => p1 = p2
-      if p1 = 0 then k1 := kernelEnterInCache(k1)
-      if p2 = 0 then k2 := kernelEnterInCache(k2)
-      position(k1) = position(k2)
+      p1 ~= 0 and p2 ~= 0 and own?(k1) and own?(k2) => p1 = p2
+      cachePosition(k1) = cachePosition(k2)
 
     k1 < k2 ==
       p1 := position(k1)
       p2 := position(k2)
-      p1 ~= 0 and p2 ~= 0 => p1 < p2
-      if p1 = 0 then k1 := kernelEnterInCache(k1)
-      if p2 = 0 then k2 := kernelEnterInCache(k2)
-      position(k1) < position(k2)
+      p1 ~= 0 and p2 ~= 0 and own?(k1) and own?(k2) => p1 < p2
+      cachePosition(k1) < cachePosition(k2)
 
     kernel(fn, x, n) ==
       ((u := arity fn) case N) and (#x ~= u@N)
