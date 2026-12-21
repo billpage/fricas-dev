@@ -406,8 +406,10 @@ set_dbstruct(dbstruct, fetch_data, ds, strip_path?, constructorform,
         FUNCALL(fetch_data, ds, '"predicates")
     dbstruct.$niladic_ind :=
         FUNCALL(fetch_data, ds, '"NILADIC")
+    -- the Spad compiler stores cosig, for Aldor it is computed
     dbstruct.$cosig_ind :=
-        compute_cosig(dbstruct.$constructormodemap_ind)
+        FUNCALL(fetch_data, ds, '"cosig") or
+            compute_cosig(dbstruct.$constructormodemap_ind)
     dbstruct.$object_ind := object
     kind
 
@@ -525,6 +527,11 @@ true_name(p) == NAMESTRING(TRUENAME(p))
 check_for_ext(fn, ext) ==
     fricas_probe_file(STRCONC(fn, ext))
 
+compile_aldor_object(fname) ==
+    $options : local := [['quiet], ['nolibrary]]
+    compileAsharpCmd1([fname])
+    STRCONC(file_basename(fname), '".asy")
+
 merge_info_from_objects(files, options, make_database?) ==
     dir := nil
     only := []
@@ -574,27 +581,31 @@ merge_info_from_objects(files, options, make_database?) ==
             asos := [nf, :asos]
         FORMAT(true, '"   )library cannot find the file ~a.~%", fname)
 
-    loaded := []
     for fname in nreverse(nrlibs) repeat
         key := file_basename(file_directory(fname))
         object := STRCONC(file_directory(fname), "/", key)
-        con := merge_info_from_nrlib(key, fname, object, make_database?,
-                                     expose, noquiet)
-        loaded := [con, :loaded]
-    -- Cosig of a constructor depends on categories which may be loaded
-    -- after it, so we need to recompute it.
-    for con in loaded repeat
-        finish_con_dbstruct(con)
+        merge_info_from_nrlib(key, fname, object, make_database?, expose,
+                              noquiet)
+    -- .ao files without .asy are compiled first, like by ')compile'
+    for fname in asos repeat
+        asys := [compile_aldor_object(fname), :asys]
+    -- Aldor files may use constructors from each other
+    $asy_niladics : local := []
+    for fname in asys repeat
+        $asy_niladics := APPEND(asyFileNiladics(fname), $asy_niladics)
+    aldor := []
     for fname in nreverse(asys) repeat
         object := drop_extention(fname)
-        merge_info_from_asy(astran(fname), object, only, make_database?,
-                            expose, noquiet)
-    for fname in nreverse(asos) repeat
-        object := drop_extention(fname)
-        ASHARP(fname)
-        file := astran(STRCONC(file_basename(fname), ".asy"))
-        merge_info_from_asy(file, object, only, make-database?, expose,
-                            noquiet)
+        aldor := APPEND(merge_info_from_asy(astran(fname), object, only,
+                          make_database?, expose, noquiet), aldor)
+    -- Computed cosig of Aldor constructor depends on categories
+    -- which may be loaded after it, so we need to recompute it.
+    for [con, kind, object, asharp_name] in aldor repeat
+        finish_con_dbstruct(con)
+        cosig := get_database(con, 'COSIG)
+        kind = 'category =>
+            set_asharp_autoload_category(object, con, asharp_name, cosig)
+        set_asharp_autoload_functor(object, con, asharp_name, cosig)
     clearConstructorCaches()
 
 make_databases(dir_lst, br_data) ==
@@ -653,6 +664,7 @@ say_load_msg(cname, object) ==
 merge_info_from_asy(asy, object, only, make_database?, expose,
                     noquiet) ==
     SET_-FILE_-GETTER(object)
+    res := []
     for domain in asy repeat
         key := first(domain)
         alist := rest(domain)
@@ -693,14 +705,11 @@ merge_info_from_asy(asy, object, only, make_database?, expose,
                         HPUT($has_category_hash, CONS(cname, CAAR(pair)),
                              CDR(pair))
                 if $InteractiveMode then $CategoryFrame := $EmptyEnvironment
-            if kind = 'category then
-                set_asharp_autoload_category(object, cname, asharp_name,
-                                             dbstruct.$cosig_ind)
-            else
-                set_asharp_autoload_functor(object, cname, asharp_name,
-                                            dbstruct.$cosig_ind)
+            -- autoload is set up by the caller, after cosig is known
+            res := [[cname, kind, object, asharp_name], :res]
             if noquiet then
                 say_load_msg(cname, object)
+    res
 
 merge_constructor_info() ==
     form := removeZeroOne($lisplibForm)
@@ -760,7 +769,6 @@ merge_info_from_nrlib1(in_f, key, object, make_database?, expose,
     spad_set_autoload(key)
     if noquiet then
         say_load_msg(key, object)
-    key
 
 merge_info_from_nrlib(key, nrlib, object, make_database?, expose,
                       noquiet) ==
