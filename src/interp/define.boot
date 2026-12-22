@@ -320,8 +320,8 @@ compDefineFunctor1(df is ['DEF, form, signature, body],
     $Representation: local := nil
          --Set in doIt, accessed in the compiler - compNoStacking
     $functorLocalParameters: local := nil
-    $CheckVectorList: local := nil
-                  --prevents CheckVector from printing out same message twice
+    $missingExports : local := nil
+          --Set below, used in displayMissingFunctions
     $insideFunctorIfTrue: local:= true
     $genSDVar: local:= 0
     originale := e
@@ -405,6 +405,9 @@ compDefineFunctor1(df is ['DEF, form, signature, body],
         do_compile(SUBLIS($pairlis, [op, [lamOrSlam, argl, body']]), e)
     --The above statement stops substitutions getting in one another's way
 
+    if not($bootstrap_db or $insideCategoryPackageIfTrue = true) then
+        $missingExports := missingExports(form, target, $NRTaddForm,
+                                          $lisplibOperationAlist, e)
     operationAlist := sub_in_oplist($pairlis, $lisplibOperationAlist)
     if $LISPLIB then
       augmentLisplibModemapsFromFunctor(parForm,operationAlist,parSignature)
@@ -461,24 +464,67 @@ reportOnFunctorCompilation(functorStats, op) ==
   'done
 
 displayMissingFunctions() ==
-  null $CheckVectorList => nil
-  loc := nil
-  exp := nil
-  for [[op,sig,:.],:pred] in $CheckVectorList  | null pred repeat
-    null member(op,$formalArgList) and
-      getmode(op,$env) is ['Mapping,:.] =>
-        loc := [[op,sig],:loc]
-    exp := [[op,sig],:exp]
-  if loc then
-    sayBrightly ['%l,:bright '"  Missing Local Functions:"]
-    for [op,sig] in loc for i in 1.. repeat
-      sayBrightly ['"      [",i,'"]",:bright op,
-        '": ",:formatUnabbreviatedSig sig]
-  if exp then
-    sayBrightly ['%l,:bright '"  Missing Exported Functions:"]
-    for [op,sig] in exp for i in 1.. repeat
-      sayBrightly ['"      [",i,'"]",:bright op,
-        '": ",:formatUnabbreviatedSig sig]
+  null $missingExports => nil
+  sayBrightly ['%l,:bright '"  Missing Exported Functions:"]
+  for [op, sig] in $missingExports for i in 1.. repeat
+    sayBrightly ['"      [",i,'"]",:bright op,
+      '": ",:formatUnabbreviatedSig sig]
+
+-- The unconditional exports of a domain or package which have no code
+-- in the capsule, are not exported by the add-domain and have no default.
+-- form is the constructor, target its category, opAlist its exports.
+missingExports(form, target, addForm, opAlist, e) ==
+    others := nil
+    defined := nil
+    for [x, pred, fnsel] in opAlist repeat
+        fnsel is [., ., loc] and loc => defined := [x, :defined]
+        pred = 'T or pred = true => others := [x, :others]
+    -- a constructor may use its own name in place of %
+    defined := substitute("%", form, defined)
+    others := [x for x in NREVERSE(others)
+                 | not(member(substitute("%", form, x), defined))]
+    null others => nil
+    -- the add-domain exports its operations with its own name in place of %
+    dom := addForm or "%"
+    if addForm and (T := comp(addForm, $EmptyMode, e)) then
+        T := compMakeCategoryObject(T.mode, e)
+        parentOps := [SUBSTQ(dom, "%", first(x)) for x in T.expr.1]
+        others := [x for x in others
+                     | not(member(SUBSTQ(dom, "%", x), parentOps))]
+    null others => nil
+    for cat in allCategories(target, e) while others repeat
+        others := removeDefaults(others, cat, dom)
+    others
+
+-- categories to which a domain of category target may belong
+allCategories(target, e) ==
+    res := nil
+    todo := [target]
+    while todo repeat
+        [cat, :todo] := todo
+        member(cat, res) => "iterate"
+        T := compMakeCategoryObject(cat, e)
+        null T => "iterate"
+        if not(first(cat) in '(Join CATEGORY)) then res := [cat, :res]
+        [uncond, conds, :.] := T.expr.4
+        todo := [:uncond, :[first(x) for x in conds], :todo]
+    res
+
+-- removes from the list ops operations which have a default in category cat
+removeDefaults(ops, cat, dom) ==
+    defs := get_database(INTERN(STRCONC(PNAME(first(cat)), '"&")),
+                         'OPERATIONALIST)
+    null defs => ops
+    -- when FriCAS is built, the initial databases do not say which
+    -- operations have code, then the export is enough
+    known? := or/[or/[slot for [., slot, :.] in items]
+                    for [., :items] in defs]
+    subs := [[v, :a] for a in ["%", :rest(cat)]
+                       for v in $FormalMapVariableList]
+    defOps := [:[[op, SUBSTQ(dom, "%", SUBLIS(subs, sig))]
+                  for [sig, slot, :.] in items | slot or not(known?)]
+                 for [op, :items] in defs]
+    [x for x in ops | not(member(SUBSTQ(dom, "%", x), defOps))]
 
 --% domain view code
 
