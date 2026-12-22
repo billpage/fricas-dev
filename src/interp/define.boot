@@ -75,6 +75,7 @@ compDefine1(form,m,e) ==
     if null signature.target then signature:=
       [getTargetFromRhs(lhs,rhs,giveFormalParametersValues(rest lhs,e)),:
           rest signature]
+    $shortForm : local := not(MEMQ(IFCAR rhs, $SpecialDomainNames))
     rhs:= addEmptyCapsuleIfNecessary(signature.target,rhs)
     new_prefix := getAbbreviation(first(lhs), #(rest(lhs)))
     compDefineFunctor(['DEF, lhs, signature, rhs], m, e,
@@ -405,6 +406,9 @@ compDefineFunctor1(df is ['DEF, form, signature, body],
         do_compile(SUBLIS($pairlis, [op, [lamOrSlam, argl, body']]), e)
     --The above statement stops substitutions getting in one another's way
 
+    if not($bootstrap_db or $insideCategoryPackageIfTrue = true) then
+        checkExports(target, $NRTaddForm,
+                     $lisplibOperationAlist, $shortForm, e)
     operationAlist := sub_in_oplist($pairlis, $lisplibOperationAlist)
     if $LISPLIB then
       augmentLisplibModemapsFromFunctor(parForm,operationAlist,parSignature)
@@ -435,6 +439,87 @@ compDefineFunctor1(df is ['DEF, form, signature, body],
     if null argl then
         lisplibWrite('"NILADIC", true, $libFile)
     [fun, ['Mapping, :signature'], originale]
+
+DEFPARAMETER($shortForm, false)
+
+-- [op, sig] of all exports of category cat, conditional ones included,
+-- with dom in place of %
+exportsOfCategory(cat, dom, e) ==
+    T := compMakeCategoryObject(cat, e) or return nil
+    [SUBSTQ(dom, "%", first(x)) for x in T.expr.1]
+
+-- all categories in cats and their ancestors, conditional ones included,
+-- with dom in place of %
+withAncestors(cats, dom) ==
+    res := nil
+    for cat in cats | cat is [op, :args] repeat
+        fsub := [[f, :a] for a in args for f in $FormalMapVariableList]
+        for c in [cat, :[SUBLIS(fsub, first(x)) for
+                         x in get_database(op, 'ANCESTORS)]] repeat
+            res := insert(SUBSTQ(dom, "%", c), res)
+    res
+
+-- all categories to which a domain dom of category cat may belong
+categoriesOf(cat, dom, e) ==
+    T := compMakeCategoryObject(cat, e) or return nil
+    vec4 := T.expr.4
+    tops := (cat is ["Join", :l] => l; [cat])
+    withAncestors([:[c for c in tops | not(c is ['CATEGORY, :.])],
+                   :first(vec4), :[first x for x in first rest vec4]], dom)
+
+-- [op, sig] of the operations with code in default packages of
+-- categories cats, with dom in place of %
+defaultsOfCategories(cats, dom) ==
+    res := nil
+    for c in cats repeat
+        pack := INTERN(STRCONC(PNAME(first c), '"&"))
+        psub := [[f, :a] for a in [dom, :rest(c)]
+                         for f in $FormalMapVariableList]
+        for [op1, :items] in get_database(pack, 'OPERATIONALIST) repeat
+            for [sig, slot, :.] in items | slot repeat
+                res := [[op1, SUBSTQ(dom, "%", SUBLIS(psub, sig))], :res]
+    res
+
+-- Checks that exports of a domain come from somewhere:
+-- 1) an unconditional export without code in the capsule should be
+--    exported by the add-domain or have a default,
+-- 2) in a short form, D : C == E, the domain E must belong to all named
+--    categories of the target,
+-- 3) in D : C == E add ..., if E does not belong to a category of the
+--    target, then the capsule should define some operation which is new
+--    with the category.
+checkExports(target, addForm, opAlist, short?, e) ==
+    dom := addForm or "%"
+    parentCat :=
+        addForm and (T := comp(addForm, $EmptyMode, e)) => T.mode
+        nil
+    parentOps := (parentCat => exportsOfCategory(parentCat, dom, e); nil)
+    defined := nil
+    other := nil
+    for [[op, sig], pred, fnsel] in opAlist repeat
+        x := [op, SUBSTQ(dom, "%", sig)]
+        fnsel is [., ., loc] and loc => defined := [x, :defined]
+        pred = 'T or pred = true =>
+            not(member(x, parentOps)) => other := [x, :other]
+    if other then
+        defs := defaultsOfCategories(categoriesOf(target, dom, e), dom)
+        for x in SETDIFFERENCE(other, defs) repeat
+            stackWarning(['"exported operation has no implementation: ",
+                          :formatOpSignature(first x, first rest x)])
+    null parentCat => nil
+    parentCats := categoriesOf(parentCat, dom, e)
+    cats := (target is ["Join", :l] => l; [target])
+    for c in cats | not(c is ['CATEGORY, :.]) repeat
+        c1 := SUBSTQ(dom, "%", c)
+        member(c1, parentCats) => "iterate"
+        msg := concat(form2String(dom), '" does not belong to ",
+                      form2String(c))
+        short? =>
+            userError([:msg, '"; a short form needs this, use 'add' to extend"])
+        newOps := SETDIFFERENCE(exportsOfCategory(c, dom, e), parentOps)
+        null newOps => "iterate"
+        or/[member(x, defined) for x in newOps] => "iterate"
+        stackWarning([:msg, '" and no operation new with it is defined"])
 
 compFunctorBody(body, m, e, base_shell) ==
   $bootStrapMode = true =>

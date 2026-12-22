@@ -60,4 +60,6 @@ CompilerTestsDomain(A : CompilerTestsCategory) : CompilerTestsCategory == A
 
 )abbrev domain CTESTSI CompilerTestsInteger
 ++ Integers as a member of CompilerTestsCategory.
-CompilerTestsInteger() : CompilerTestsCategory == Integer
+CompilerTestsInteger() : CompilerTestsCategory == Integer add
+    Rep := Integer
+    import from Integer

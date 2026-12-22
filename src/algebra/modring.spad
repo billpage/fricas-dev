@@ -206,7 +206,10 @@ ModularField(R, Mod, reduction : (R, Mod) -> R,
                 exQuo   :  (%,%)  -> Union(%,"failed")
                         ++ exQuo(x, y) \undocumented
 
-  T == ModularRing(R, Mod, reduction, merge, exactQuo)
+  T == ModularRing(R, Mod, reduction, merge, exactQuo) add
+    -- a field only if the modulus is irreducible
+    Rep := ModularRing(R, Mod, reduction, merge, exactQuo)
+    import from Integer
 
 --Copyright (c) 1991-2002, The Numerical ALgorithms Group Ltd.
 --All rights reserved.

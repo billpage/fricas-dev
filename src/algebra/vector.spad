@@ -148,7 +148,10 @@ VectorCategory(R : Type) : Category == OneDimensionalArrayAggregate R with
 ++  and a user-specified initial index.
 
 IndexedVector(R : Type, mn : Integer):
-  VectorCategory R == IndexedOneDimensionalArray(R, mn)
+  VectorCategory R == IndexedOneDimensionalArray(R, mn) add
+    -- the operations of VectorCategory are its defaults
+    Rep := IndexedOneDimensionalArray(R, mn)
+    import from Integer
 
 
 )abbrev domain VECTOR Vector
